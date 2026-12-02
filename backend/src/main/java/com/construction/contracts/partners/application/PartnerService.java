@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PartnerService {
     public record Page<T>(List<T> items, long total) {}
     public record Fields(String referenceCode, String legalName, String registrationIdentifier, String contactEmail) {}
+    public record ContractPartner(long id, String referenceCode, String legalName, boolean active) {}
 
     private final PartnerStore partners;
     private final OrganizationAccess organizations;
@@ -48,6 +49,13 @@ public class PartnerService {
     public Partner get(long orgId, long actorId, long partnerId) {
         requireRegistry(organizations.roles(actorId, orgId));
         return find(orgId, partnerId);
+    }
+
+    @Transactional(readOnly = true)
+    public ContractPartner contractPartner(long orgId, long partnerId) {
+        Partner partner = find(orgId, partnerId);
+        return new ContractPartner(partner.id(), partner.referenceCode(), partner.legalName(),
+            partner.status() == Status.ACTIVE);
     }
 
     @Transactional

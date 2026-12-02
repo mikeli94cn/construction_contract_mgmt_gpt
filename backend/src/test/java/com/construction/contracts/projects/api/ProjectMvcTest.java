@@ -29,7 +29,7 @@ class ProjectMvcTest {
 
     @Test
     void detailsUseSelectedOrganizationAndReturnStringIdsAndVersion() throws Exception {
-        when(service.get(3, 5, 7)).thenReturn(new ProjectService.Detail(project, true, true));
+        when(service.get(3, 5, 7)).thenReturn(new ProjectService.Detail(project, true, true, false));
 
         mvc.perform(get("/api/v1/projects/7").session(session).principal(() -> "5"))
             .andExpect(status().isOk())

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { api, ApiError } from './api'
+import DraftContracts from './DraftContracts.vue'
 
 type Status = 'ACTIVE' | 'ARCHIVED'
 type Role = 'PROJECT_MANAGER' | 'CONTRACT_EDITOR' | 'PROJECT_VIEWER'
@@ -16,6 +17,7 @@ interface Project {
 interface Detail extends Project {
   canEdit: boolean
   canManageMembers: boolean
+  canViewContracts: boolean
 }
 
 interface Assignment {
@@ -35,8 +37,8 @@ interface Members {
   version: string
 }
 
-const props = defineProps<{ administrator: boolean }>()
-const emit = defineEmits<{ unauthorized: [] }>()
+const props = defineProps<{ administrator: boolean; disabled: boolean }>()
+const emit = defineEmits<{ unauthorized: []; busyChange: [busy: boolean] }>()
 const roles: { value: Role; label: string }[] = [
   { value: 'PROJECT_MANAGER', label: 'Project manager' },
   { value: 'CONTRACT_EDITOR', label: 'Contract editor' },
@@ -46,6 +48,7 @@ const projects = ref<Project[]>([])
 const selected = ref<Detail | null>(null)
 const canCreate = ref(false)
 const busy = ref(false)
+const contractsBusy = ref(false)
 const error = ref('')
 const page = ref(1)
 const total = ref(0)
@@ -172,17 +175,20 @@ function saveMembers() {
     <el-alert v-if="error && !showDetails && !showMembers" :title="error" type="error" show-icon
       @close="error = ''" />
     <template v-if="selected">
-      <el-button link type="primary" @click="returnToList">Back to projects</el-button>
+      <el-button link type="primary" :disabled="contractsBusy" @click="returnToList">Back to projects</el-button>
       <div class="section-heading detail-heading">
         <div>
           <h2>{{ selected.name }}</h2>
           <p class="muted">{{ selected.code }} · {{ selected.status === 'ACTIVE' ? 'Active' : 'Archived' }}</p>
         </div>
         <div class="project-actions">
-          <el-button v-if="selected.canManageMembers" @click="editMembers">Project members</el-button>
-          <el-button v-if="selected.canEdit" type="primary" @click="editDetails('edit')">Edit project</el-button>
+          <el-button v-if="selected.canManageMembers" :disabled="contractsBusy" @click="editMembers">Project members</el-button>
+          <el-button v-if="selected.canEdit" type="primary" :disabled="contractsBusy" @click="editDetails('edit')">Edit project</el-button>
         </div>
       </div>
+      <DraftContracts v-if="selected.canViewContracts" :key="selected.id + '/' + selected.status"
+        :project-id="selected.id" :disabled="disabled || busy || showDetails || showMembers"
+        @busy-change="contractsBusy = $event; emit('busyChange', $event)" @unauthorized="emit('unauthorized')" />
     </template>
     <template v-else>
       <div class="section-heading">

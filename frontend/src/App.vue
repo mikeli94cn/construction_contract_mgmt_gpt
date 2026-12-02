@@ -2,12 +2,14 @@
 import { computed, onMounted, ref } from 'vue'
 import { api, ApiError, roles } from './api'
 import Projects from './Projects.vue'
+import Partners from './Partners.vue'
 import type { Member, MemberPage, Profile, Role } from './api'
 
 const profile = ref<Profile | null>(null)
-const section = ref<'projects' | 'members'>('projects')
+const section = ref<'projects' | 'members' | 'partners'>('projects')
 const loading = ref(true)
 const busy = ref(false)
+const organizationWorkBusy = ref(false)
 const error = ref('')
 const email = ref('')
 const password = ref('')
@@ -28,6 +30,7 @@ if (activationToken.value) history.replaceState(null, '', location.pathname + lo
 const organization = computed(() =>
   profile.value?.organizations.find(item => item.id === profile.value?.activeOrganizationId))
 const isAdmin = computed(() => organization.value?.roles.includes('ORG_ADMIN') ?? false)
+const canManagePartners = computed(() => isAdmin.value || (organization.value?.roles.includes('PARTNER_MANAGER') ?? false))
 const memberPath = computed(() => '/organizations/' + organization.value?.id + '/members')
 
 function report(cause: unknown) {
@@ -156,12 +159,12 @@ function setPage(next: number) {
         aria-label="Active organization"
         placeholder="Select organization"
         :model-value="organization?.id"
-        :disabled="busy"
+        :disabled="busy || organizationWorkBusy"
         @change="selectOrganization"
       >
         <el-option v-for="org in profile.organizations" :key="org.id" :label="org.name" :value="org.id" />
       </el-select>
-      <el-button :disabled="busy" @click="signOut">Sign out</el-button>
+      <el-button :disabled="busy || organizationWorkBusy" @click="signOut">Sign out</el-button>
     </div>
   </header>
   <main v-loading="loading" :class="{ compact: !profile }">
@@ -186,12 +189,18 @@ function setPage(next: number) {
       <p class="muted">Signed in as {{ profile.displayName }}</p>
       <el-alert v-if="!organization" type="info" :closable="false"
         :title="profile.organizations.length ? 'Select an organization to continue.' : 'No active organization membership.'" />
-      <nav v-if="isAdmin" aria-label="Organization navigation" class="organization-nav">
-        <el-button :type="section === 'projects' ? 'primary' : ''" @click="section = 'projects'">Projects</el-button>
-        <el-button :type="section === 'members' ? 'primary' : ''" @click="section = 'members'">Organization members</el-button>
+      <nav v-if="canManagePartners" aria-label="Organization navigation" class="organization-nav">
+        <el-button :type="section === 'projects' ? 'primary' : ''" :disabled="busy || organizationWorkBusy"
+          @click="section = 'projects'">Projects</el-button>
+        <el-button :type="section === 'partners' ? 'primary' : ''" :disabled="busy || organizationWorkBusy"
+          @click="section = 'partners'">Business partners</el-button>
+        <el-button v-if="isAdmin" :type="section === 'members' ? 'primary' : ''" :disabled="busy || organizationWorkBusy"
+          @click="section = 'members'">Organization members</el-button>
       </nav>
       <Projects v-if="organization && section === 'projects'" :key="organization.id" :administrator="isAdmin"
-        @unauthorized="profile = null" />
+        :disabled="busy" @busy-change="organizationWorkBusy = $event" @unauthorized="profile = null" />
+      <Partners v-if="organization && canManagePartners && section === 'partners'" :key="organization.id"
+        :disabled="busy" @busy-change="organizationWorkBusy = $event" @unauthorized="profile = null" />
       <section v-if="isAdmin && section === 'members'" class="panel">
         <div class="section-heading">
           <h2>Members</h2>
@@ -265,7 +274,8 @@ h2 { margin: 0; }
 .auth-panel h1 { margin-bottom: 1.5rem; }
 .muted { color: #52616d; margin: 0 0 1.5rem; }
 .section-heading, .invite { display: flex; gap: .75rem; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
-.organization-nav { margin-bottom: 1rem; }
+.organization-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.organization-nav .el-button { margin-left: 0; }
 .invite { flex-wrap: wrap; background: #eef7f4; padding: .9rem; border-radius: 6px; }
 .el-alert, .el-pagination { margin-block: .75rem; }
 @media (max-width: 520px) {

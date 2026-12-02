@@ -31,7 +31,7 @@ class ProjectController {
     record Replace(@NotNull List<@NotNull @Valid Assignment> assignments) {}
     record Summary(String id, String code, String name, Status status, String version) {}
     record Detail(String id, String code, String name, Status status, String version,
-                  boolean canEdit, boolean canManageMembers) {}
+                  boolean canEdit, boolean canManageMembers, boolean canViewContracts) {}
     record Page(List<Summary> items, int page, int size, long total, boolean canCreate) {}
     record EligibleMember(String userId, String displayName, String email) {}
     record Members(List<Assignment> assignments, List<EligibleMember> eligibleMembers, String version) {}
@@ -114,7 +114,7 @@ class ProjectController {
     private static Detail detail(ProjectService.Detail detail) {
         Summary project = summary(detail.project());
         return new Detail(project.id(), project.code(), project.name(), project.status(), project.version(),
-            detail.canEdit(), detail.canManageMembers());
+            detail.canEdit(), detail.canManageMembers(), detail.canViewContracts());
     }
 
     private static ResponseEntity<Members> membersResponse(ProjectService.Members result) {

@@ -1,6 +1,8 @@
 # Construction Contract Management
 
-The current slices provide local account activation, browser sign-in, organization selection, member administration, and a project directory with project-level role assignments. Organization administrators can create, archive, and reactivate projects. Project managers can edit project details and manage assignments. Contract editors and viewers can read assigned projects. The [architecture and delivery plan](docs/architecture-and-delivery-plan.md) describes the remaining slices.
+The current slices provide local account activation, browser sign-in, organization selection, member administration, a project directory with project-level role assignments, and a business partner registry. Organization administrators can create, archive, and reactivate projects. Project managers can edit project details and manage assignments. Contract editors and viewers can read assigned projects. Organization administrators and partner managers can search, create, edit, and deactivate business partners. The [architecture and delivery plan](docs/architecture-and-delivery-plan.md) describes the remaining slices.
+
+Open an assigned project to see its contracts. Project managers and contract editors can create and edit drafts in active projects. Add an active business partner in the registry before creating a draft. Project viewers can read existing drafts, including drafts in archived projects.
 
 ## Run locally
 
@@ -10,7 +12,9 @@ Use Docker Compose and an untracked `.env` file in the project root. Set `MYSQL_
 docker compose up --build --detach
 ```
 
-Open `http://localhost:8080` and sign in with the bootstrap account. An organization administrator can add a member and give the new account holder the one-time activation link using a private channel. The link expires after 24 hours. Password reset and activation link reissue are pending. Authenticated API documentation is available at `/api/openapi`.
+Open `http://localhost:8012` and sign in with the bootstrap account. The backend is available at `http://localhost:8022`, and MySQL clients can connect to `127.0.0.1:3326`. An organization administrator can add a member and give the new account holder the one-time activation link using a private channel. The link expires after 24 hours. Password reset and activation link reissue are pending. Authenticated API documentation is available at `/api/openapi`.
+
+Vite also uses port 8012 for frontend development and proxies API calls to port 8022. Stop the Compose frontend service before starting Vite.
 
 The Compose deployment is for loopback development and uses HTTP, a non-Secure session cookie, and a single application and migration database identity. Production deployment requires TLS, secure cookies, separate migration credentials and restricted runtime permissions, including insert-only access to audit events.
 

@@ -17,7 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ProjectService {
     public record Page(List<Project> items, long total, boolean canCreate) {}
-    public record Detail(Project project, boolean canEdit, boolean canManageMembers) {}
+    public record Detail(Project project, boolean canEdit, boolean canManageMembers, boolean canViewContracts) {}
+    public record ContractAccess(boolean canAuthor, boolean active) {}
     public record Members(Project project, Map<Long, Set<Role>> assignments, List<MemberOption> eligible) {}
 
     private final ProjectStore projects;
@@ -43,16 +44,36 @@ public class ProjectService {
 
     @Transactional(readOnly = true)
     public void requireContractAuthor(long orgId, long actorId, long projectId) {
+        requireAuthor(contractAccess(orgId, actorId, projectId));
+    }
+
+    @Transactional(readOnly = true)
+    public ContractAccess contractAccess(long orgId, long actorId, long projectId) {
         organizations.roles(actorId, orgId);
+        return assignedContractAccess(orgId, actorId, projectId);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void lockContractAuthor(long orgId, long actorId, long projectId) {
+        organizations.lockAndGetRoles(actorId, orgId);
+        requireAuthor(assignedContractAccess(orgId, actorId, projectId));
+    }
+
+    private ContractAccess assignedContractAccess(long orgId, long actorId, long projectId) {
         Project project = projects.find(orgId, projectId).orElseThrow(ProjectService::notFound);
         Set<Role> roles = projects.roles(orgId, projectId, actorId);
         if (roles.isEmpty()) {
             throw notFound();
         }
-        if (!roles.contains(Role.PROJECT_MANAGER) && !roles.contains(Role.CONTRACT_EDITOR)) {
+        return new ContractAccess(roles.contains(Role.PROJECT_MANAGER) || roles.contains(Role.CONTRACT_EDITOR),
+            project.status() == Status.ACTIVE);
+    }
+
+    private void requireAuthor(ContractAccess access) {
+        if (!access.canAuthor()) {
             throw new ProjectProblem(403, "contract_author_required", "Project contract author permission required");
         }
-        if (project.status() != Status.ACTIVE) {
+        if (!access.active()) {
             throw new ProjectProblem(409, "project_archived", "Project is archived");
         }
     }
@@ -66,7 +87,7 @@ public class ProjectService {
         verifyCode(orgId, normalized, 0);
         Project project = projects.create(orgId, normalized, name.strip());
         record(orgId, actorId, project.id(), "PROJECT_CREATED", "Project created");
-        return new Detail(project, true, true);
+        return new Detail(project, true, true, false);
     }
 
     @Transactional
@@ -137,12 +158,12 @@ public class ProjectService {
 
     private Detail access(long orgId, long actorId, long projectId, boolean admin) {
         Project project = projects.find(orgId, projectId).orElseThrow(ProjectService::notFound);
-        Set<Role> roles = admin ? Set.of() : projects.roles(orgId, projectId, actorId);
+        Set<Role> roles = projects.roles(orgId, projectId, actorId);
         if (!admin && roles.isEmpty()) {
             throw notFound();
         }
         boolean manage = admin || roles.contains(Role.PROJECT_MANAGER);
-        return new Detail(project, manage, manage);
+        return new Detail(project, manage, manage, !roles.isEmpty());
     }
 
     private boolean isAdmin(Set<OrganizationRole> roles) {
